@@ -1,0 +1,1 @@
+# vedic-janma-patrika-namakaran-ai
