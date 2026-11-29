@@ -19,8 +19,14 @@ render.com -> New + -> Blueprint (or Web Service) -> connect GitHub repo. If Web
 Environment variables: `DATABASE_URL` (Neon string), `CORS_ORIGINS` (your Cloudflare URL, set after step 4; no trailing slash), `NOMINATIM_USER_AGENT` (e.g. `vedic-janma-patrika/1.0 (you@example.com)`), `PYTHON_VERSION` 3.11.9.
 Open `https://YOUR-SERVICE.onrender.com/api/health` -> should show `{"status":"ok"...}`; `/docs` shows the API docs.
 
-## 4. Frontend on Cloudflare Pages
-dash.cloudflare.com -> Workers & Pages -> Create -> Pages -> Connect to Git -> pick the repo. Framework preset: Vite (or None). Root directory `frontend`, Build command `npm run build`, Output directory `dist`. Environment variable: `VITE_API_URL` = your Render URL (no trailing slash). Save and Deploy.
+## 4. Frontend on Cloudflare
+Your repo root must show `backend`, `frontend`, `database`, ... (not one extra wrapping folder).
+dash.cloudflare.com -> Workers & Pages -> Create. Connect GitHub, pick the repo.
+- Root directory / Path: `frontend`  (if the build log says it cannot find package.json, this is wrong)
+- Build command: `npm run build`
+- Pages: Output directory `dist`. Workers: Deploy command `npx wrangler deploy` (frontend/wrangler.jsonc is included).
+- Variable: `VITE_API_URL` = your Render URL (no trailing slash).
+If the log complains about package-lock.json (`npm ci`), run `npm install` inside `frontend` on your computer once and upload the generated `frontend/package-lock.json` to GitHub.
 
 ## 5. Connect and test
 Copy the Cloudflare URL (e.g. `https://xxx.pages.dev`) -> Render -> Environment -> set `CORS_ORIGINS` to it -> redeploy. Open the site -> Create -> search a place -> Generate.
