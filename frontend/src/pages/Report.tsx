@@ -61,13 +61,14 @@ export default function Report() {
 
   return (
     <div>
-      <div className="card p-3 flex flex-wrap gap-2 items-center mb-4" role="toolbar" aria-label="Report actions">
-        <label className="text-sm">Language <select className="input !w-auto" value={lang} onChange={(e) => setLang(e.target.value as Lang)}><option value="sa">Sanskrit</option><option value="bi">Sanskrit + English</option><option value="en">English</option></select></label>
+      <div className="card p-3 grid grid-cols-2 sm:flex sm:flex-wrap gap-2 items-center mb-4" role="toolbar" aria-label="Report actions">
+        <label className="text-sm col-span-2 sm:col-span-1">Language <select className="input sm:!w-auto" value={lang} onChange={(e) => setLang(e.target.value as Lang)}><option value="sa">Sanskrit</option><option value="bi">Sanskrit + English</option><option value="en">English</option></select></label>
         <button className="btn" onClick={() => full(doPDF)}><Download size={16} /> PDF</button>
         <button className="btn-alt" onClick={() => full(async () => { if (root.current) await exportPNG(root.current.querySelector(".a4") as HTMLElement, "janma-patrika-page1.png"); })}><Img size={16} /> PNG (page 1)</button>
         <button className="btn-alt" onClick={() => window.print()}><Printer size={16} /> Print</button>
         {d.id && <button className="btn-alt" onClick={del}><Trash2 size={16} /> Delete saved</button>}
       </div>
+      <p className="sm:hidden text-xs text-stone-600 mb-2">Tip: the preview below is shrunk to fit your phone. Tap PDF to download the full-size A4 report.</p>
       {d.delete_token && <p className="bg-yellow-100 border border-yellow-400 p-2 rounded text-sm mb-3">Saved. Keep this delete key (shown once): <code>{d.delete_token}</code></p>}
       {warn.map((w) => <p key={w} className="bg-orange-100 border border-orange-300 p-2 rounded text-sm mb-2">⚠ {w}</p>)}
       {msg && <p role="status" className="text-sm mb-2">{msg}</p>}
