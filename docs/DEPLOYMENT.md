@@ -36,6 +36,6 @@ Copy the Cloudflare URL (e.g. `https://xxx.pages.dev`) -> Render -> Environment 
 - Browser console CORS error: `CORS_ORIGINS` must exactly match the site URL (https, no trailing slash).
 - Render build fails on pyswisseph: set `PYTHON_VERSION` to 3.11.9 (a prebuilt wheel exists).
 - Place search fails/429: Nominatim allows ~1 request/second; set a real `NOMINATIM_USER_AGENT`; or type latitude/longitude manually.
-- Blank page on refresh at /create: ensure `frontend/public/_redirects` was uploaded.
+- Blank page on refresh at /create: on Workers this is handled by wrangler.jsonc; on Pages add a `_redirects` file containing `/* /index.html 200`.
 - "Saving is unavailable": `DATABASE_URL` missing/incorrect.
 - Never put the database URL in frontend variables (anything `VITE_*` is public).
