@@ -52,14 +52,14 @@ export default function Create() {
   const E = ({ k }: { k: keyof F }) => errors[k] ? <p role="alert" className="text-red-700 text-sm">{String(errors[k]?.message)}</p> : null;
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 max-w-2xl" noValidate>
-      <h1 className="font-cinzel text-2xl text-maroon">Birth details</h1>
+    <form onSubmit={handleSubmit(onSubmit)} className="card grid gap-4 max-w-2xl mx-auto p-4 sm:p-6" noValidate>
+      <div><p className="deva text-maroon text-lg">जन्म विवरण</p><h1 className="font-cinzel text-2xl text-maroon">Birth details</h1></div>
       <div><label className="label" htmlFor="name">Baby’s name (optional)</label><input id="name" className="input" {...register("name")} /></div>
       <div className="grid sm:grid-cols-2 gap-4">
         <div><label className="label" htmlFor="gender">Gender</label><select id="gender" className="input" {...register("gender")}><option value="boy">Boy</option><option value="girl">Girl</option><option value="unisex">Unisex / not specified</option></select></div>
         <div><label className="label" htmlFor="date">Date of birth</label><input id="date" type="date" className="input" {...register("date")} /><E k="date" /></div>
         <div><label className="label" htmlFor="time">Birth time (24-hour, with seconds)</label><input id="time" type="time" step="1" className="input" {...register("time")} /><E k="time" /></div>
-        <label className="flex items-center gap-2 mt-6"><input type="checkbox" {...register("time_exact")} /> Time is exact (untick if approximate)</label>
+        <label className="flex items-center gap-2 sm:mt-6"><input type="checkbox" className="h-5 w-5 accent-[#800000]" {...register("time_exact")} /> Time is exact (untick if approximate)</label>
       </div>
       <fieldset className="border border-gold rounded-md p-3">
         <legend className="px-1 text-maroon text-sm">Birthplace</legend>
@@ -79,9 +79,9 @@ export default function Create() {
           <option value="west">West Indian (Amanta, North chart)</option><option value="east">East Indian (Amanta; chart falls back to North)</option></select></div>
         <div><label className="label" htmlFor="num">Numerology system</label><select id="num" className="input" {...register("numerology_system")}><option value="chaldean">Chaldean</option><option value="pythagorean">Pythagorean</option></select></div>
       </div>
-      <label className="flex items-center gap-2"><input type="checkbox" {...register("save")} /> Save a link to this report (stores calculated data; you get a delete key)</label>
+      <label className="flex items-start gap-2"><input type="checkbox" className="h-5 w-5 mt-0.5 shrink-0 accent-[#800000]" {...register("save")} /> Save a link to this report (stores calculated data; you get a delete key)</label>
       {err && <p role="alert" className="text-red-700">{err}</p>}
-      <button className="btn w-fit" disabled={busy}>{busy ? <><Loader2 className="animate-spin" size={16} /> Calculating the heavens…</> : "Generate Janma Patrika"}</button>
+      <button className="btn w-full sm:w-fit" disabled={busy}>{busy ? <><Loader2 className="animate-spin" size={16} /> Calculating the heavens…</> : "Generate Janma Patrika"}</button>
     </form>
   );
 }
