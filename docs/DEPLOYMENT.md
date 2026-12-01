@@ -1,41 +1,44 @@
-# Deployment (beginner guide)
-Order: GitHub -> Neon (database) -> Render (backend) -> Cloudflare Pages (frontend) -> connect them.
-Free tiers change; check each site's current pricing/limits. Render free services sleep after inactivity (first request can take ~30–60 s).
+# Deployment: GitHub + Neon + Vercel only (no other host)
 
-## 0. Test locally first (recommended)
-Backend: `cd backend && python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && pytest && uvicorn app.main:app --reload`
-Frontend: `cd frontend && npm install && cp .env.example .env && npm run dev` (open http://localhost:5173)
+One Vercel project serves BOTH the website (frontend/dist) and the API (api/index.py -> backend/app).
+Because they share one address, no CORS setting and no VITE_API_URL are needed.
 
 ## 1. GitHub
-github.com -> sign up -> "+" (top right) -> New repository -> name `vedic-janma-patrika` -> Create. Click "uploading an existing file", drag in the CONTENTS of the unzipped folder (backend, frontend, database, docs, scripts, render.yaml, .gitignore, README.md) -> Commit changes.
+Unzip the project. On github.com create a repository, then "Add file > Upload files" and drag the UNZIPPED folders and files
+(api, backend, frontend, database, docs, scripts, vercel.json, requirements.txt, .vercelignore, .gitignore, README.md).
+Never upload the .zip itself or node_modules. Keep `frontend/package-lock.json` if you have one.
 
-## 2. Neon
-neon.tech -> sign up -> Create project (name it, pick the region closest to your users) -> on the dashboard click "Connect" and copy the connection string (starts with `postgresql://`, contains `sslmode=require`). Keep it secret.
-Seed: on your computer, in the project root: `pip install "psycopg[binary]"` then (Mac/Linux) `DATABASE_URL="paste-string" python scripts/seed.py`; (Windows PowerShell) `$env:DATABASE_URL="paste-string"; python scripts/seed.py`. Expect counts: nakshatra_padas 108.
-(Alternative with no Python: Neon dashboard -> SQL Editor -> paste `database/schema.sql` -> Run. The seed script is still needed for data.)
+## 2. Neon (database)
+neon.tech > Create project > Connect > copy the connection string (postgresql://..., must contain sslmode=require).
+Seed it once from your computer (needs Python): in the project folder run
+  pip install "psycopg[binary]"
+  Windows PowerShell:  $env:DATABASE_URL="PASTE"; python scripts/seed.py
+  Mac/Linux:           DATABASE_URL="PASTE" python scripts/seed.py
+Expect "nakshatra_padas 108". (The app also works without a database; only "save a link" needs it.)
 
-## 3. Backend on Render
-render.com -> New + -> Blueprint (or Web Service) -> connect GitHub repo. If Web Service: Root Directory `backend`, Build `pip install -r requirements.txt`, Start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, Plan Free, Health Check Path `/api/health`.
-Environment variables: `DATABASE_URL` (Neon string), `CORS_ORIGINS` (your Cloudflare URL, set after step 4; no trailing slash), `NOMINATIM_USER_AGENT` (e.g. `vedic-janma-patrika/1.0 (you@example.com)`), `PYTHON_VERSION` 3.11.9.
-Open `https://YOUR-SERVICE.onrender.com/api/health` -> should show `{"status":"ok"...}`; `/docs` shows the API docs.
+## 3. Vercel
+vercel.com > Sign up with GitHub > Add New > Project > Import your repository.
+- Root Directory: leave as the repository root (do NOT choose frontend).
+- Framework Preset: Other. Build settings come from vercel.json.
+- Environment Variables: `DATABASE_URL` (Neon string, optional), `NOMINATIM_USER_AGENT` (e.g. `vedic-janma-patrika/1.0 (you@example.com)`).
+- Deploy. Your site: https://<project>.vercel.app
 
-## 4. Frontend on Cloudflare
-Your repo root must show `backend`, `frontend`, `database`, ... (not one extra wrapping folder).
-dash.cloudflare.com -> Workers & Pages -> Create. Connect GitHub, pick the repo.
-- Root directory / Path: `frontend`  (if the build log says it cannot find package.json, this is wrong)
-- Build command: `npm run build`
-- Pages: Output directory `dist`. Workers: Deploy command `npx wrangler deploy` (frontend/wrangler.jsonc is included).
-- Variable: `VITE_API_URL` = your Render URL (no trailing slash).
-If the log complains about package-lock.json (`npm ci`), run `npm install` inside `frontend` on your computer once and upload the generated `frontend/package-lock.json` to GitHub.
+## 4. Test
+- https://<project>.vercel.app/api/health  -> {"status":"ok", "astro_engine":"ok ..."}
+- https://<project>.vercel.app/api/config  -> JSON with settings (confirms the API is reachable)
+- Open the site > Create > pick a city > Generate.
 
-## 5. Connect and test
-Copy the Cloudflare URL (e.g. `https://xxx.pages.dev`) -> Render -> Environment -> set `CORS_ORIGINS` to it -> redeploy. Open the site -> Create -> search a place -> Generate.
+## Local development
+Backend: `cd backend && pip install -r requirements.txt pytest uvicorn && pytest && uvicorn app.main:app --reload`
+Frontend: `cd frontend && npm install && npm run dev` (Vite forwards /api to port 8000).
+
+## Free domain / name
+Project Settings > Domains lets you rename the free *.vercel.app address (the project name). Custom domains cost money.
 
 ## Common errors
-- "Cannot reach the server": Render is waking up (wait a minute) or `VITE_API_URL` is wrong; rebuild the frontend after changing it.
-- Browser console CORS error: `CORS_ORIGINS` must exactly match the site URL (https, no trailing slash).
-- Render build fails on pyswisseph: set `PYTHON_VERSION` to 3.11.9 (a prebuilt wheel exists).
-- Place search fails/429: Nominatim allows ~1 request/second; set a real `NOMINATIM_USER_AGENT`; or type latitude/longitude manually.
-- Blank page on refresh at /create: on Workers this is handled by wrangler.jsonc; on Pages add a `_redirects` file containing `/* /index.html 200`.
-- "Saving is unavailable": `DATABASE_URL` missing/incorrect.
-- Never put the database URL in frontend variables (anything `VITE_*` is public).
+- Build fails at "pyswisseph": open the build log and send it; the wheel for Vercel's Python version may be missing.
+- "Serverless Function exceeds 250 MB": remove `timezonefinder` from requirements.txt (the app then falls back to India = Asia/Kolkata and otherwise needs a manually typed timezone).
+- API returns 404 on /api/...: confirm vercel.json is at the repository ROOT and Root Directory is not `frontend`.
+- 504/timeouts on the first call: a cold start; retry.
+- Place search says unavailable: Nominatim rate limit; set NOMINATIM_USER_AGENT, or pick from the built-in city list.
+- Never put DATABASE_URL in any variable starting with VITE_ (those are public).

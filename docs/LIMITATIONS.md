@@ -18,3 +18,24 @@
 - Backend uses psycopg directly (no SQLAlchemy); no user accounts (one-time reports + optional saved link with delete key).
 - Nakshatra syllable table follows the common traditional table; regional variants exist (Shravana, Ardra, etc.) and need expert review.
 - Dates restricted to 1583–2100 (Gregorian). Without Swiss Ephemeris data files the built-in Moshier ephemeris is used (~1 arc-second planets; fine for Panchang, so boundary cases within seconds of a change may differ from other software).
+
+## Vercel-specific risks (not verified in the build sandbox)
+- The Python function bundles pyswisseph, timezonefinder (+numpy/h3) and psycopg. If Vercel reports it exceeds 250 MB, or cannot install pyswisseph, send the build log.
+- Free (Hobby) plans have function time limits and are for personal, non-commercial use; cold starts add a few seconds.
+- In-memory rate limiting is per function instance, so it is only a light safeguard.
+
+## v2 additions: what is and is not verified
+- Unit-tested offline (passed): dasha balance/sequence, navamsa mapping, dignity, yoga rules, house lords, daily-period arithmetic.
+- NOT run anywhere yet: the rewritten ephemeris engine (ayanamsa/node/sunrise options, boundary check), new API routes, and the new React pages. Treat the first deployment as a test.
+- "100% accurate" cannot be guaranteed; see docs/VALIDATION.md. Names: 219 starter names; about 14 of 108 padas still have no names.
+- Not included: Ashtakoota (Kundli Milan), divisional charts other than D9, Shadbala, deity artwork, nakshatra-specific mantras.
+
+## v3: content status
+- Sacred Library (24 texts) and Graha stotras (9) were assembled from standard published readings, NOT scholar-verified. Every entry is marked "scholar review pending", except Manusmriti 2.30 which was checked against the Ganganatha Jha edition. Have a priest or Sanskrit scholar review before ritual use.
+- Not implemented: Ashtakoota matching, Ashtakavarga, Shadbala, divisional charts beyond D2-D12, nakshatra-specific mantras, deity artwork, transits (Gochar), Sade Sati.
+- New pure-Python logic (vargas, karakas, aspects, combustion, hora, mool) is unit-tested; the ephemeris-dependent wiring, API routes and React pages have not been run.
+
+## v5: effects, special conditions and remedies
+- "Planet themes" are composed from standard significations of each planet and house plus dignity, combustion and retrograde status. They are tendencies in traditional language, not predictions, and are not individually scholar-reviewed.
+- Special conditions computed: Mangal (Mars in houses 1, 2, 4, 7, 8, 12 from Lagna and Moon; cancellation rules not evaluated), Kaal Sarp pattern (a modern concept not in classical Parashara), Sun/Moon with a node, Mool nakshatra. Neecha Bhanga, Sade Sati, Pitra dosha and gemstone advice are intentionally not included.
+- Remedies are customary and gentle (mantra, charity, temple visit); mantras and donation lists vary by tradition and are marked scholar review pending.

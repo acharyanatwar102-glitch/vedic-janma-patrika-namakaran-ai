@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Download, Heart, Image as Img, Printer, Trash2 } from "lucide-react";
+import { Download, Heart, Image as Img, Printer, Share2, Trash2 } from "lucide-react";
 import { api, Lang } from "../api";
 import { KundliNorth, KundliSouth, KUNDLI_LEGEND } from "../components/Kundli";
 import { clippedPages, downloadText, exportPDF, exportPNG } from "../exporters";
@@ -14,6 +14,8 @@ export default function Report() {
   const [fav, setFav] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("vjp_fav") || "[]"); } catch { return []; } });
   const [cmp, setCmp] = useState<string[]>([]); const [cardName, setCardName] = useState<any>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  const [cstyle, setCstyle] = useState<"auto" | "north" | "south">("auto");
+  const [ckind, setCkind] = useState<"lagna" | "chandra">("lagna");
   const [scale, setScale] = useState(1); const [rh, setRh] = useState(0); const [exporting, setExporting] = useState(false);
   const [filter, setFilter] = useState(""); const [sort, setSort] = useState("score"); const [msg, setMsg] = useState("");
 
@@ -50,6 +52,12 @@ export default function Report() {
   const top = names.slice(0, 10);
   const Row = ({ k, v }: { k: React.ReactNode; v: React.ReactNode }) => <tr><th>{k}</th><td>{v}</td></tr>;
   const warn = (a.input.warnings || []) as string[];
+  const tt = (x: any) => (x ? `${(x.start || "").slice(11, 16)} – ${(x.end || "").slice(11, 16)}` : "—");
+  const Chart = ({ k }: { k: any }) => { const st = cstyle === "auto" ? k.style : cstyle; return st === "south" ? <KundliSouth k={{ ...k, style: "south" }} /> : <KundliNorth k={{ ...k, style: "north" }} />; };
+  async function share() {
+    const text = `Janma Patrika${d.child_name ? " - " + d.child_name : ""}\nNakshatra: ${m.nakshatra.en} (pada ${m.pada})\nMoon Rashi: ${m.rashi.en}\nLagna: ${a.lagna.rashi.en}\nJanma Akshara: ${m.janma_akshara.sa} (${m.janma_akshara.en})`;
+    try { if ((navigator as any).share) await (navigator as any).share({ title: "Janma Patrika", text }); else { await navigator.clipboard.writeText(text); setMsg("Summary copied to clipboard."); } } catch {}
+  }
 
   async function doPDF() { if (!root.current) return; const c = clippedPages(root.current); if (c.length) setMsg(`Warning: content may be clipped on page(s) ${c.join(", ")}.`); else setMsg(""); await exportPDF(root.current, "janma-patrika.pdf"); }
   async function del() {
@@ -66,6 +74,9 @@ export default function Report() {
         <button className="btn" onClick={() => full(doPDF)}><Download size={16} /> PDF</button>
         <button className="btn-alt" onClick={() => full(async () => { if (root.current) await exportPNG(root.current.querySelector(".a4") as HTMLElement, "janma-patrika-page1.png"); })}><Img size={16} /> PNG (page 1)</button>
         <button className="btn-alt" onClick={() => window.print()}><Printer size={16} /> Print</button>
+        <button className="btn-alt" onClick={share}><Share2 size={16} /> Share</button>
+        <label className="text-sm">Kundli <select className="input sm:!w-auto" value={ckind} onChange={(e) => setCkind(e.target.value as any)}><option value="lagna">Lagna chart</option><option value="chandra">Chandra (Moon) chart</option></select></label>
+        <label className="text-sm">Style <select className="input sm:!w-auto" value={cstyle} onChange={(e) => setCstyle(e.target.value as any)}><option value="auto">As per tradition</option><option value="north">North Indian</option><option value="south">South Indian</option></select></label>
         {d.id && <button className="btn-alt" onClick={del}><Trash2 size={16} /> Delete saved</button>}
       </div>
       <p className="sm:hidden text-xs text-stone-600 mb-2">Tip: the preview below is shrunk to fit your phone. Tap PDF to download the full-size A4 report.</p>
@@ -99,16 +110,89 @@ export default function Report() {
             <Row k={T("करण", "Karana")} v={<>{T(p.karana.sa, p.karana.en)}<br /><small>{hhmm(p.karana.start)} → {hhmm(p.karana.end)}</small></>} />
             <Row k={T("सूर्योदय / सूर्यास्त", "Sunrise / Sunset")} v={`${hhmm(p.sunrise)} / ${hhmm(p.sunset)}`} />
             <Row k={T("चन्द्रोदय / चन्द्रास्त", "Moonrise / Moonset")} v={`${hhmm(p.moonrise)} / ${hhmm(p.moonset)}`} />
+            {p.periods && <>
+              <Row k={T("राहुकाल", "Rahu Kalam")} v={tt(p.periods.rahu_kalam)} />
+              <Row k={T("यमगण्ड / गुलिक", "Yamaganda / Gulika")} v={`${tt(p.periods.yamaganda)} / ${tt(p.periods.gulika_kalam)}`} />
+              <Row k={T("अभिजित् मुहूर्त", "Abhijit Muhurta")} v={tt(p.periods.abhijit)} /></>}
             <Row k={T("चान्द्र मास", "Lunar month")} v={<>{T(p.lunar_month.sa, p.lunar_month.en)} <small>({p.lunar_month.convention})</small></>} />
             <Row k={T("सौर राशि", "Solar rashi")} v={<>{T(p.solar.rashi_sa, p.solar.rashi_en)} {p.solar.degrees_in_sign.toFixed(2)}°</>} />
             <Row k={T("सूर्य / चन्द्र भोगांश", "Sun / Moon sidereal longitude")} v={`${p.sun_longitude.toFixed(4)}° / ${p.moon_longitude.toFixed(4)}°`} />
-          </tbody></table></section>
+          </tbody></table>
+          {a.engine && <p className="text-[11px] mt-3 text-stone-600">Calculation: {a.engine.ephemeris} · {a.ayanamsa.name} · {a.engine.node} · sunrise: {a.engine.sunrise_mode} · JD(UT) {a.engine.julian_day_ut}.
+            {a.boundaries && <> Moon pada changes {a.boundaries.moon_pada.until_min != null ? `in ${a.boundaries.moon_pada.until_min} min` : "—"} (last {a.boundaries.moon_pada.since_min ?? "—"} min ago); Lagna changes {a.boundaries.lagna.until_min != null ? `in ${a.boundaries.lagna.until_min} min` : "—"} (last {a.boundaries.lagna.since_min ?? "—"} min ago).</>}</p>}
+        </section>
 
-        <section className="a4"><h2>{T("कुण्डली", "Kundli")}</h2>
-          <div className="flex justify-center">{a.kundli.style === "south" ? <KundliSouth k={a.kundli} /> : <KundliNorth k={a.kundli} />}</div>
+        <section className="a4"><h2>{ckind === "chandra" ? T("चन्द्र कुण्डली", "Chandra Kundli") : T("कुण्डली", "Kundli")}</h2>
+          <div className="flex justify-center"><Chart k={ckind === "chandra" && a.charts?.chandra ? a.charts.chandra : a.kundli} /></div>
           <p className="text-xs text-center mt-2">{KUNDLI_LEGEND}</p>
           <table className="w-full mt-3"><tbody>{a.planets.map((x: any) => (
-            <tr key={x.key}><th>{T(x.name_sa, x.name_en)}</th><td>{T(x.rashi_sa, x.rashi_en)} {x.degree_in_sign.toFixed(2)}° · house {x.house}{x.retrograde && x.key !== "rahu" && x.key !== "ketu" ? " · retrograde" : ""}</td></tr>))}</tbody></table></section>
+            <tr key={x.key}><th>{T(x.name_sa, x.name_en)}</th><td>{T(x.rashi_sa, x.rashi_en)} {x.degree_in_sign.toFixed(2)}° · house {x.house}{x.dignity ? ` · ${x.dignity}` : ""}{x.combust ? " · combust" : ""}{x.retrograde && x.key !== "rahu" && x.key !== "ketu" ? " · retrograde" : ""}</td></tr>))}</tbody></table></section>
+
+        {a.navamsa && <section className="a4"><h2>{T("नवांश कुण्डली", "Navamsa (D9) chart")}</h2>
+          <div className="flex justify-center"><div style={{ width: 320 }}><Chart k={a.navamsa} /></div></div>
+          <h2 className="mt-4">{T("योग", "Yogas")}</h2>
+          {a.yogas?.length ? <ul className="text-sm space-y-2">{a.yogas.map((y: any) => <li key={y.en}><b>{T(y.sa, y.en)}</b><br /><span className="text-stone-600">{y.note}</span></li>)}</ul>
+            : <p className="text-sm">None of the classical combinations checked (Gaja Kesari, Budha-Aditya, Chandra-Mangala, Pancha Mahapurusha) are present.</p>}
+          <h2 className="mt-4">{T("भाव और भावेश", "Houses and lords")}</h2>
+          <table className="w-full"><tbody>{(a.kundli.houses || []).filter((h: any) => h.lord).map((h: any) => (
+            <tr key={h.house}><th>{h.house}</th><td>Rashi {h.rashi} · lord {T(h.lord_sa, h.lord)} in house {h.lord_house}</td></tr>))}</tbody></table>
+        </section>}
+
+        {a.dasha && <section className="a4"><h2>{T("विंशोत्तरी दशा", "Vimshottari Dasha")}</h2>
+          <p className="text-sm mb-2">{T("जन्म के समय शेष दशा", "Balance at birth")}: <b>{T(a.dasha.balance.lord_sa, a.dasha.balance.lord)}</b> — {a.dasha.balance.years}y {a.dasha.balance.months}m {a.dasha.balance.days}d</p>
+          {a.dasha.current && <p className="text-sm mb-2">Running now ({a.dasha.current.as_of}): <b>{a.dasha.current.mahadasha}</b>{a.dasha.current.antardasha ? ` – ${a.dasha.current.antardasha}` : ""}</p>}
+          <table className="w-full"><thead><tr><th>Mahadasha</th><th>From</th><th>To</th><th>Age</th></tr></thead><tbody>{a.dasha.mahadashas.map((x: any) => (
+            <tr key={x.lord + x.start}><td>{T(x.lord_sa, x.lord)}</td><td>{x.start}</td><td>{x.end}</td><td>{x.age_start}</td></tr>))}</tbody></table>
+          <h2 className="mt-4">{T("अन्तर्दशा", "Antardasha")} — {a.dasha.antardashas.mahadasha}</h2>
+          <table className="w-full"><tbody>{a.dasha.antardashas.items.map((x: any) => (<tr key={x.lord + x.start}><td>{T(x.lord_sa, x.lord)}</td><td>{x.start}</td><td>{x.end}</td></tr>))}</tbody></table>
+          <p className="text-[11px] mt-2 text-stone-600">Year length {a.dasha.year_days} days. Dates are in the birthplace’s time zone.</p>
+        </section>}
+
+        {a.vargas && <section className="a4"><h2>{T("वर्ग कुण्डली और कारक", "Divisional charts and karakas")}</h2>
+          <div className="overflow-hidden"><table className="w-full"><thead><tr><th style={{ width: "22%" }}></th>{a.vargas.columns.map((c: string) => <th key={c} style={{ width: "9.75%" }}>{c}</th>)}</tr></thead><tbody>
+            {a.vargas.rows.map((r: any) => <tr key={r.name_en}><th>{T(r.name_sa, r.name_en)}</th>{r.values.map((v: number, i: number) => <td key={i} style={{ fontSize: 11 }}>{lang === "sa" ? <span className="deva">{a.rashi_names[v - 1].sa}</span> : lang === "en" ? a.rashi_names[v - 1].en : <span className="deva">{a.rashi_names[v - 1].sa}</span>}</td>)}</tr>)}
+          </tbody></table></div>
+          <p className="text-[11px] text-stone-600 mt-1">D1 Rashi · D2 Hora · D3 Drekkana · D4 Chaturthamsa · D7 Saptamsa · D9 Navamsa · D10 Dashamsa · D12 Dwadashamsa.</p>
+          <h2 className="mt-4">{T("चर कारक (जैमिनि)", "Chara Karakas (Jaimini)")}</h2>
+          <table className="w-full"><tbody>{a.karakas.map((k: any) => <tr key={k.karaka}><th>{T(k.karaka_sa, k.karaka)}</th><td>{T(k.planet_sa, k.planet)} <small>({k.degree.toFixed(2)}°)</small></td></tr>)}</tbody></table>
+          <h2 className="mt-4">{T("दृष्टि और युति", "Aspects and conjunctions")}</h2>
+          <ul className="text-xs space-y-1">{a.aspects.map((x: any) => <li key={x.planet}><b>{x.planet}</b> aspects houses {x.houses.join(", ")}{x.aspects_planets.length ? ` — ${x.aspects_planets.join(", ")}` : ""}</li>)}
+            {a.conjunctions.map((c: any) => <li key={c.rashi}><b>Conjunction</b> in {a.rashi_names[c.rashi - 1].en}: {c.planets.join(", ")}</li>)}</ul>
+        </section>}
+
+        {a.namakaran && <section className="a4"><h2>{T("नामकरण मुहूर्त मार्गदर्शन", "Namakaran guide")}</h2>
+          <p className="text-sm mb-2">{T("मनुस्मृति 2.30 के अनुसार दशम या द्वादश दिन, अथवा शुभ तिथि, मुहूर्त या नक्षत्र।", "Manusmriti 2.30: the tenth or twelfth day, or another auspicious tithi, muhurta or nakshatra. Family and regional customs vary.")}</p>
+          <table className="w-full"><thead><tr><th>Day</th><th>Date</th><th>Vara</th><th>Tithi</th><th>Nakshatra</th></tr></thead><tbody>{a.namakaran.map((n: any) => (
+            <tr key={n.offset_days}><td>+{n.offset_days}</td><td>{n.date}</td><td>{T(n.vara_sa, n.vara_en)}</td><td>{T(n.tithi_sa, n.tithi_en)} <small>({n.paksha_en}, {n.tithi_group})</small></td><td>{T(n.nakshatra_sa, n.nakshatra_en)}</td></tr>))}</tbody></table>
+          <p className="text-[11px] text-stone-600 mt-1">Values are at local sunrise of each date. “Rikta” tithis (4th, 9th, 14th) are commonly avoided for auspicious events; please consult your priest for the final muhurta.</p>
+          <h2 className="mt-4">{T("जन्म विवरण", "Birth details")}</h2>
+          <table className="w-full"><tbody>
+            {a.ishta_kala && <Row k={T("इष्टकाल", "Ishta Kala")} v={`${a.ishta_kala.ghati} ghati ${a.ishta_kala.pala} pala (${a.ishta_kala.minutes_since_sunrise} min after sunrise)`} />}
+            {a.hora && <Row k={T("होरा", "Hora")} v={<>{T(a.hora.lord_sa, a.hora.lord)} ({a.hora.is_day ? "day" : "night"} hora #{a.hora.number})</>} />}
+            <Row k={T("मूल नक्षत्र", "Mool nakshatra")} v={a.mool.is_mool ? "Yes" : "No"} />
+          </tbody></table>
+          <p className="text-xs mt-2">{a.mool.note}{a.mool.at_junction ? " The Moon is at a nakshatra junction (Gandanta)." : ""}</p>
+        </section>}
+
+        {a.interpretation && <section className="a4"><h2>{T("ग्रह भाव फल (पारम्परिक)", "Planet themes (traditional)")}</h2>
+          <p className="text-[11px] text-stone-600 mb-2">{a.interpretation.disclaimer}</p>
+          <p className="text-xs mb-2"><b className="text-maroon">{T("लग्नेश", "Lagna lord")}:</b> {a.interpretation.lagna_lord.reading}</p>
+          <div className="space-y-2">{a.interpretation.planets.map((x: any) => (
+            <div key={x.planet} className="border-b border-gold/40 pb-1"><p className="text-xs"><b className="text-maroon">{T(x.planet_sa, x.planet)}</b> · {T(x.rashi_sa, x.rashi_en)} · house {x.house}{x.tags.length ? ` · ${x.tags.join(", ")}` : ""}</p>
+              <p className="text-[11px] text-stone-700">{x.reading}</p></div>))}</div>
+        </section>}
+
+        {a.interpretation && <section className="a4"><h2>{T("विशेष स्थितियाँ और उपाय", "Special conditions and remedies")}</h2>
+          <div className="space-y-2">{a.interpretation.special.map((x: any) => (
+            <p key={x.key} className="text-xs"><b className="text-maroon">{T(x.title_sa, x.title_en)}</b>: {x.present ? "present" : "not present"}. {x.note}</p>))}</div>
+          <h2 className="mt-4">{T("परम्परागत उपाय", "Customary remedies")}</h2>
+          <p className="text-[11px] text-stone-600 mb-2">{a.interpretation.remedy_note}</p>
+          <div className="space-y-2">{a.interpretation.remedies.map((x: any) => (
+            <div key={x.planet} className="border-b border-gold/40 pb-1"><p className="text-xs"><b className="text-maroon">{T(x.planet_sa, x.planet)}</b> <span className="text-stone-600">({x.reason})</span></p>
+              <p className="deva text-sm">{x.mantra_sa}</p><p className="text-[11px] italic">{x.mantra_iast}</p>
+              <p className="text-[11px] text-stone-700">Day: {x.day} · colour: {x.colour} · deity: {x.deity} · customary donation: {x.donation}</p></div>))}</div>
+          <p className="text-[10px] text-stone-600 mt-2">Mantras and practices are customary and vary by tradition; scholar review pending.</p>
+        </section>}
 
         <section className="a4"><h2>{T("पारम्परिक गुण", "Traditional attributes")}</h2>
           <table className="w-full"><tbody>
@@ -135,9 +219,12 @@ export default function Report() {
           <p className="text-xs mt-2">Ranking = weighted syllable match, numerology, gender and verification. Weights: {JSON.stringify({ syllable: 0.55, numerology: 0.2, gender: 0.15, verified: 0.1 })}</p></section>
 
         <section className="a4"><h2>{T("आशीर्वचन", "Blessings")}</h2>
-          {d.sacred_texts.map((t: any) => (<div key={t.transliteration} className="mb-3">
-            <p className="deva text-lg">{t.text_sa}</p><p className="text-sm italic">{t.transliteration}</p><p className="text-sm">{t.meaning_en}</p>
-            <p className="text-xs text-stone-600">Source: {t.source_reference} · {t.verified ? "verified" : "unverified"}</p></div>))}</section>
+          {d.sacred_texts.slice(0, 6).map((t: any) => (<div key={t.transliteration} className="mb-2">
+            <p className="deva text-base">{t.text_sa}</p><p className="text-xs italic">{t.transliteration}</p><p className="text-xs">{t.meaning_en}</p>
+            <p className="text-[10px] text-stone-600">{t.title ? t.title + " · " : ""}{t.source_reference} · {t.verified ? "source checked" : "scholar review pending"}</p></div>))}
+          {d.graha_stotras?.map((g: any) => (<div key={g.planet} className="mb-2 border-t border-gold/50 pt-2">
+            <p className="text-xs text-maroon">{g.role}: {g.planet_sa} ({g.planet})</p><p className="deva text-base">{g.text_sa}</p><p className="text-xs italic">{g.iast}</p><p className="text-xs">{g.meaning}</p>
+            <p className="text-[10px] text-stone-600">{g.source}</p></div>))}</section>
       </div></div></div></div>
 
       <section className="mt-8">

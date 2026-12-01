@@ -10,7 +10,8 @@ def resolve_timezone(lat: float, lon: float) -> str | None:
         from timezonefinder import TimezoneFinder
         return TimezoneFinder().timezone_at(lat=lat, lng=lon)
     except Exception:
-        return None
+        # Safety net if timezonefinder is unavailable: India only; elsewhere the user must supply a timezone.
+        return "Asia/Kolkata" if (6.0 <= lat <= 37.5 and 68.0 <= lon <= 97.5) else None
 
 
 def parse_local(date_str: str, time_str: str) -> datetime:
